@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title id="game-title">Sắp xếp Câu: Giao thông - Quá khứ & Hiện tại (F&F 5, Unit 4)</title>
+    <!-- Load Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        
+        /* Ensure the entire app fits the screen */
+        html, body {
+            height: 100%; 
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fd; 
+        }
+
+        .game-wrapper {
+            display: flex;
+            justify-content: center;
+            align-items: center; 
+            min-height: 100vh; 
+            padding: 0.5rem;
+            box-sizing: border-box;
+        }
+
+        /* --- GLOBAL GAME CONTAINER STYLE --- */
+        .game-card {
+            max-width: 900px; 
+            width: 100%;
+            max-height: 98vh; /* Allow for slight overflow if needed */
+            overflow-y: auto; 
+            background-color: white;
+            padding: 1.5rem; 
+            border-radius: 1.5rem;
+            box-shadow: 0 5px 20px rgba(100, 100, 100, 0.1);
+            border-top: 6px solid #f97316; /* Orange top border for theme (Transport/Traffic light) */
+        }
+        
+        /* --- WORD PILLS (TILE) STYLE --- */
+        .word-pill {
+            cursor: grab;
+            transition: transform 0.15s, box-shadow 0.15s, background-color 0.2s;
+            min-width: 3rem; 
+            height: 3rem;
+            padding: 0 0.75rem;
+            font-size: 1rem; 
+            font-weight: 700; 
+            border-radius: 0.5rem;
+            background-color: #fb923c; /* Orange-300 color */
+            color: white;
+            box-shadow: 0 3px 5px rgba(251, 146, 60, 0.4);
+            user-select: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0.35rem 0.25rem; 
+            flex-shrink: 0;
+            white-space: nowrap; /* Prevent word break */
+        }
+
+        .word-pill:active {
+            cursor: grabbing;
+            transform: scale(1.03);
+            box-shadow: 0 5px 10px rgba(251, 146, 60, 0.6);
+        }
+        .word-pill.dragging {
+            opacity: 0.4;
+        }
+        
+        /* Style for Punctuation Pill */
+        .word-pill.punctuation {
+            background-color: #ef4444; /* Red color for punctuation */
+            box-shadow: 0 3px 5px rgba(239, 68, 68, 0.4);
+        }
+
+        /* --- DROP ZONE (SLOT) STYLE --- */
+        .drop-zone {
+            min-width: 3.5rem; /* Slightly wider than pill */
+            height: 3.5rem;
+            border: 3px dashed #fdba74; /* Light orange dashed border */
+            background-color: #fff7ed; /* Very light orange background */
+            border-radius: 0.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            margin: 0.35rem 0.15rem; 
+            flex-shrink: 0;
+        }
+        
+        /* Style for occupied drop zone pills (draggable content) */
+        .drop-zone .word-pill {
+            margin: 0;
+            height: 3rem;
+            background-color: #ea580c; /* Darker orange for dropped words */
+            font-size: 1rem; 
+            cursor: pointer; 
+        }
+
+        /* Responsive adjustments for drop zones */
+        @media (max-width: 640px) {
+            .word-pill {
+                font-size: 0.875rem;
+                height: 2.5rem;
+                padding: 0 0.5rem;
+            }
+            .drop-zone {
+                min-width: 3rem;
+                height: 3rem;
+            }
+            .drop-zone .word-pill {
+                 height: 2.5rem;
+            }
+        }
+        
+        @keyframes shake {
+            0% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            50% { transform: translateX(5px); }
+            75% { transform: translateX(-5px); }
+            100% { transform: translateX(0); }
+        }
+        
+        /* Animation for Win Modal */
+        @keyframes pop-in {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop-in {
+            animation: pop-in 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-wrapper">
+        <div class="game-card">
+            
+            <!-- Header & Timer -->
+            <header class="flex flex-col sm:flex-row sm:justify-between items-center mb-4 pt-2">
+                <h1 id="header-title" class="text-xl sm:text-3xl font-extrabold text-[#ea580c] mb-2 sm:mb-0 text-center sm:text-left">
+                    Sắp xếp Câu: Giao thông - Quá khứ & Hiện tại (F&F 5, Unit 4)
+                </h1>
+                <div class="flex items-center space-x-3">
+                    <!-- Timer Display -->
+                    <div class="text-base sm:text-lg font-bold text-gray-700 p-2 bg-yellow-100 rounded-lg shadow-inner">
+                        <span id="timer-icon" role="img" aria-label="Clock">⏱️</span>
+                        <span id="timer-display">00:00</span>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Instructions -->
+            <p id="instructions" class="text-sm sm:text-lg text-gray-600 font-medium mb-4 p-2 border-l-4 border-blue-500 bg-blue-50 rounded-md">
+                <!-- Updated by JS -->
+            </p>
+
+            <!-- PROGRESS BAR -->
+            <div class="mb-4">
+                <div class="flex justify-between mb-1 text-xs sm:text-sm font-medium text-gray-700">
+                    <span id="progress-text-label">Progress</span>
+                    <span id="progress-text">0 / 4</span>
+                </div>
+                <div class="w-full bg-gray-200 rounded-full h-2.5">
+                    <div id="progress-bar" class="bg-orange-600 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- CURRENT SENTENCE DISPLAY AREA -->
+            <div class="flex flex-col items-center justify-center p-4 bg-amber-50 rounded-xl border border-amber-200 mb-6 min-h-[10rem]">
+                <!-- Icon and Speaker Hint Container -->
+                <div class="flex items-center space-x-4 mb-4">
+                    <!-- Icon Hint -->
+                    <div id="word-icon" class="text-6xl sm:text-8xl"></div>
+                    <!-- Speaker Button -->
+                    <button id="speak-button" class="text-3xl p-3 bg-orange-200 hover:bg-orange-300 rounded-full transition shadow-md" aria-label="Listen to the sentence">
+                        🔊
+                    </button>
+                </div>
+                
+                <!-- Drop Zones (Flex wrap for responsiveness) -->
+                <div id="drop-zone-container" class="flex flex-wrap justify-center items-center py-2 min-h-[4rem]">
+                    <!-- Drop zones generated here -->
+                </div>
+            </div>
+
+            <!-- Word Bank (Ngân hàng Từ) -->
+            <h2 id="bank-title" class="text-base sm:text-xl font-bold text-gray-700 mb-3 p-2 bg-yellow-100 rounded-lg border-l-4 border-yellow-500">
+                <!-- Updated by JS -->
+            </h2>
+            <div id="word-bank" class="flex flex-wrap justify-center p-3 bg-yellow-50 rounded-xl shadow-inner min-h-[5rem] mb-6"
+                ondragover="handleDragOver(event)"
+                ondrop="handleDrop(event)">
+                <!-- Shuffled words/punctuation generated here -->
+            </div>
+
+            <!-- Action Area (Mobile: Stacked buttons) -->
+            <div class="flex flex-col sm:flex-row justify-center space-y-2 sm:space-y-0 sm:space-x-4 mt-6">
+                <button id="try-again-button" class="px-6 py-3 bg-red-500 text-white font-bold text-base rounded-xl shadow-lg hover:bg-red-600 transition transform hover:scale-[1.02]">
+                    <!-- Updated by JS -->
+                </button>
+                <button id="check-button" class="px-6 py-3 bg-green-600 text-white font-bold text-base rounded-xl shadow-lg hover:bg-green-700 transition transform hover:scale-[1.02]">
+                    <!-- Updated by JS -->
+                </button>
+            </div>
+            
+            <!-- Feedback Message -->
+            <div id="feedback-message" class="text-center mt-3 text-lg font-bold min-h-[2rem]"></div>
+        </div>
+    </div>
+
+    <!-- Winning Modal -->
+    <div id="winning-modal" class="hidden fixed inset-0 bg-gray-900 bg-opacity-70 flex items-center justify-center p-4 z-50">
+        <div class="bg-white p-8 rounded-3xl shadow-2xl max-w-sm w-full text-center border-t-8 border-green-500 animate-pop-in">
+            <div class="text-7xl mb-4 animate-bounce">✨🏆🎉</div>
+            <h2 id="modal-title" class="text-3xl font-extrabold text-green-700 mb-3"><!-- Updated by JS --></h2>
+            <p id="modal-text" class="text-lg text-gray-600 mb-5">
+                <!-- Updated by JS -->
+                <span id="final-time" class="text-blue-600 font-extrabold">00:00</span>
+            </p>
+            <button id="modal-close-button" class="px-6 py-3 bg-blue-600 text-white font-semibold rounded-xl hover:bg-blue-700 transition transform hover:scale-105 shadow-md" onclick="window.location.reload()">
+                <!-- Updated by JS -->
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- CUSTOMIZABLE INPUTS & CONFIG ---
+        
+        // Dữ liệu Câu Cụ thể (Ngữ pháp: There are/There weren't)
+        const VOCABULARY_LIST = [
+            { id: 1, sentence: "There are electric bikes now.", icon: "🛵" },
+            { id: 2, sentence: "There weren't any cars a long time ago.", icon: "🕰️" },
+            { id: 3, sentence: "People usually go to work by bus.", icon: "🚌" },
+            { id: 4, sentence: "The streets weren't busy one hundred years ago.", icon: "🏘️" }
+        ];
+        
+        // --- LANGUAGE DATA (English UI as requested) ---
+        const languageData = {
+            'en': {
+                title: 'Sắp xếp Câu: Giao thông - Quá khứ & Hiện tại (F&F 5, Unit 4)', // Title remains in Vietnamese as requested
+                instructions: 'Unscramble the word tiles to form the correct sentence. Pay close attention to capitalization and punctuation! Click the speaker to hear the correct pronunciation.',
+                bankTitle: 'Word Bank: Drag and Drop to Arrange',
+                checkButton: 'Check Sentence',
+                tryAgainButton: 'Try Again / Clear Slots',
+                progressLabel: 'Progress',
+                feedbackCorrect: '✅ Correct! Amazing job.',
+                feedbackIncorrect: '❌ Incorrect. Rearrange or Try Again.',
+                feedbackMissing: 'Please fill all word slots.',
+                modalTitle: 'Excellent Completion!',
+                modalText: (time) => `You successfully completed the game in: ${time}.`,
+                modalButton: 'Play Again',
+                ttsNotSupported: 'Text-to-Speech (TTS) feature is not supported in this browser.',
+            }
+        };
+
+        // --- GLOBAL STATE ---
+        const $ = selector => document.querySelector(selector);
+        const $$ = selector => document.querySelectorAll(selector);
+        let currentLanguage = 'en'; // Fixed to English UI
+        let currentWordIndex = 0;
+        let timerInterval = null;
+        let startTime = Date.now(); 
+        let currentCorrectSentence = ''; // Store the full correct sentence for TTS button
+
+        // --- TTS FUNCTIONALITY (Web Speech API) ---
+
+        /**
+         * Uses native Web Speech API to read the sentence.
+         * The language is set to 'en-US' since all game sentences are in English.
+         */
+        function speakSentence(text) {
+            if ('speechSynthesis' in window) {
+                // Cancel any ongoing speech
+                window.speechSynthesis.cancel(); 
+
+                const utterance = new SpeechSynthesisUtterance(text);
+                // Set language to English (US)
+                utterance.lang = 'en-US'; 
+                utterance.volume = 1; 
+                utterance.rate = 1;    
+                utterance.pitch = 1;   
+
+                window.speechSynthesis.speak(utterance);
+            } else {
+                console.error("Web Speech API is not supported in this browser.");
+                const data = languageData[currentLanguage];
+                $('#feedback-message').textContent = data.ttsNotSupported;
+                $('#feedback-message').classList.add('text-red-600');
+            }
+        }
+        
+        // --- UTILITIES ---
+
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+        
+        /**
+         * Splits the sentence into parts, separating the final punctuation.
+         * Stores capitalization info in the parts.
+         * @returns {Array<string>} Array of words/punctuation
+         */
+        function cleanSentenceAndSplit(sentence) {
+            // Regex finds one or more spaces, and separates them while keeping the elements (words/punctuation)
+            const parts = sentence.match(/\b\w+\b|[.?!]/g);
+            return parts || [];
+        }
+
+        /**
+         * Reconstructs the guessed sentence, handling spaces around punctuation strictly.
+         * @returns {string} The reconstructed sentence.
+         */
+        function getCurrentGuessedSentence() {
+            const dropZones = $$('.drop-zone');
+            let sentenceParts = [];
+            dropZones.forEach(zone => {
+                const pill = zone.querySelector('.word-pill');
+                if (pill) {
+                    sentenceParts.push(pill.textContent);
+                }
+            });
+            
+            // Join parts with a space first
+            let assembledSentence = sentenceParts.join(' ');
+            
+            // Strictly remove space before any trailing punctuation (. , ! ?)
+            // This ensures "word ." becomes "word."
+            assembledSentence = assembledSentence.replace(/\s+([.,!?])$/, '$1');
+            
+            // This is the fully reconstructed sentence for strict comparison
+            return assembledSentence;
+        }
+
+        // --- UI & TIMER FUNCTIONS ---
+
+        function updateTimerDisplay() {
+            const elapsed = Date.now() - startTime;
+            const totalSeconds = Math.floor(elapsed / 1000);
+            const minutes = String(Math.floor(totalSeconds / 60)).padStart(2, '0');
+            const seconds = String(totalSeconds % 60).padStart(2, '0');
+            $('#timer-display').textContent = `${minutes}:${seconds}`;
+        }
+
+        function startTimer() {
+            if (timerInterval) clearInterval(timerInterval);
+            startTime = Date.now();
+            timerInterval = setInterval(updateTimerDisplay, 1000);
+        }
+        
+        function updateProgress() {
+            const total = VOCABULARY_LIST.length;
+            const current = currentWordIndex;
+            
+            const data = languageData[currentLanguage];
+            
+            const displayIndex = Math.min(current, total);
+            $('#progress-text').textContent = `${displayIndex} / ${total}`;
+            
+            const percent = (current / total) * 100;
+            $('#progress-bar').style.width = `${percent}%`;
+        }
+        
+        function clearFeedback() {
+            // Cancel TTS when feedback is cleared
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+            }
+            
+            const feedbackEl = $('#feedback-message');
+            feedbackEl.textContent = '';
+            feedbackEl.classList.remove('text-green-600', 'text-red-600', 'animate-shake');
+            
+            // Clear drop zone visual feedback
+            $$('.drop-zone').forEach(zone => {
+                zone.style.animation = 'none';
+                zone.style.borderColor = '';
+                zone.style.backgroundColor = '';
+                const pill = zone.querySelector('.word-pill');
+                if(pill) pill.style.backgroundColor = '';
+            });
+        }
+        
+        function updateUI(lang) {
+            const data = languageData[lang];
+            
+            // $('#game-title').textContent is fixed as per requirement
+            $('#instructions').textContent = data.instructions;
+            $('#bank-title').textContent = data.bankTitle;
+            $('#check-button').textContent = data.checkButton;
+            $('#try-again-button').textContent = data.tryAgainButton;
+            $('#progress-text-label').textContent = data.progressLabel;
+            
+            $('#modal-title').textContent = data.modalTitle;
+            $('#modal-close-button').textContent = data.modalButton;
+            
+            // Update Modal Text content
+            const finalTime = $('#timer-display').textContent;
+            $('#modal-text').textContent = data.modalText(finalTime);
+            
+            updateProgress();
+            clearFeedback();
+        }
+
+        // --- DRAG AND DROP HANDLERS ---
+        
+        let draggedPill = null; 
+
+        function handleDragStart(e) {
+            const pill = e.target.closest('.word-pill');
+            if (!pill) return;
+            
+            draggedPill = pill; 
+            e.dataTransfer.setData('text/plain', pill.textContent);
+            e.dataTransfer.effectAllowed = 'move';
+            pill.classList.add('dragging');
+            clearFeedback();
+        }
+
+        function handleDragEnd(e) {
+            if (draggedPill) {
+                draggedPill.classList.remove('dragging');
+            }
+            draggedPill = null;
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            // Allow drop on empty drop zones or the word bank
+            const target = e.target.closest('.drop-zone') || e.target.closest('#word-bank');
+            
+            $$('.drop-zone').forEach(zone => zone.classList.remove('opacity-70'));
+            
+            if (target && target.classList.contains('drop-zone') && !target.querySelector('.word-pill')) { 
+                target.classList.add('opacity-70'); // Visual hint for valid drop
+            }
+            e.dataTransfer.dropEffect = 'move';
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            $$('.drop-zone').forEach(zone => zone.classList.remove('opacity-70'));
+            
+            const targetDropZone = e.target.closest('.drop-zone');
+            const wordBank = $('#word-bank');
+            
+            if (!draggedPill) return; 
+
+            // 1. Drop to Drop Zone (Slots)
+            if (targetDropZone && !targetDropZone.querySelector('.word-pill')) {
+                // If pill is from the bank, remove it from the bank
+                if (draggedPill.parentNode === wordBank) {
+                    wordBank.removeChild(draggedPill);
+                } else if (draggedPill.parentNode.classList.contains('drop-zone')) {
+                    // If pill is from another slot, remove it from the old slot
+                    draggedPill.parentNode.removeChild(draggedPill);
+                }
+                
+                targetDropZone.appendChild(draggedPill);
+                draggedPill.classList.remove('dragging');
+            } 
+            // 2. Drop to Word Bank (Return)
+            else if (e.target === wordBank || wordBank.contains(e.target)) {
+                if (draggedPill.parentNode && draggedPill.parentNode.classList.contains('drop-zone')) {
+                    const oldDropZone = draggedPill.parentNode;
+                    oldDropZone.removeChild(draggedPill);
+                    
+                    // Create a new pill (copy) and put it into the bank
+                    const newPill = createWordPill(draggedPill.textContent);
+                    wordBank.appendChild(newPill);
+                }
+                draggedPill.classList.remove('dragging');
+            }
+
+            draggedPill = null;
+        }
+
+        // Click on word in drop zone returns it to bank
+        function handleSlotClick(e) {
+            const pill = e.target.closest('.word-pill');
+            if (!pill) return;
+
+            const dropZone = pill.parentNode;
+            if (dropZone.classList.contains('drop-zone')) {
+                dropZone.removeChild(pill);
+                
+                // Create a new pill (copy) and put it into the bank
+                const newPill = createWordPill(pill.textContent);
+                $('#word-bank').appendChild(newPill);
+                
+                clearFeedback();
+            }
+        }
+        
+        // --- RENDER & LOGIC FUNCTIONS ---
+        
+        function createWordPill(word) {
+            const pill = document.createElement('div');
+            // Use dataset to store the original text if needed for a simpler check
+            pill.textContent = word; 
+            pill.className = 'word-pill';
+            pill.draggable = true;
+            
+            // Add special class for punctuation
+            if (word.match(/[.,!?]$/)) {
+                pill.classList.add('punctuation');
+            }
+
+            pill.addEventListener('dragstart', handleDragStart);
+            pill.addEventListener('dragend', handleDragEnd);
+            pill.addEventListener('click', handleSlotClick); 
+            return pill;
+        }
+
+        function loadCurrentSentence() {
+            clearFeedback();
+
+            // Ensure any TTS is stopped when loading a new sentence
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+            }
+
+            if (currentWordIndex >= VOCABULARY_LIST.length) {
+                // GAME OVER LOGIC
+                clearInterval(timerInterval);
+                const finalTime = $('#timer-display').textContent;
+                
+                const data = languageData[currentLanguage];
+                $('#final-time').textContent = finalTime;
+                $('#modal-text').textContent = data.modalText(finalTime);
+
+                $('#winning-modal').classList.remove('hidden');
+                updateProgress(); 
+                return; 
+            } else {
+                // LOAD SENTENCE LOGIC
+                const currentItem = VOCABULARY_LIST[currentWordIndex];
+                const correctSentence = currentItem.sentence; 
+                currentCorrectSentence = correctSentence; // STORE THE CORRECT SENTENCE for TTS button
+                
+                // Split the sentence into parts: words and punctuation
+                const sentenceParts = cleanSentenceAndSplit(correctSentence);
+                
+                // 1. Update UI
+                $('#word-icon').textContent = currentItem.icon;
+                updateProgress();
+                
+                // 2. Render Drop Zones
+                const dropZoneContainer = $('#drop-zone-container');
+                dropZoneContainer.innerHTML = '';
+                
+                // Number of drop zones = number of words + punctuation
+                for (let i = 0; i < sentenceParts.length; i++) {
+                    const zone = document.createElement('div');
+                    zone.className = 'drop-zone';
+                    zone.dataset.correctPart = sentenceParts[i];
+                    zone.dataset.slotIndex = i;
+                    zone.addEventListener('dragover', handleDragOver);
+                    zone.addEventListener('drop', handleDrop);
+                    dropZoneContainer.appendChild(zone);
+                }
+                
+                // 3. Render Shuffled Word Bank
+                const wordBank = $('#word-bank');
+                wordBank.innerHTML = '';
+
+                // Shuffle the parts
+                shuffleArray(sentenceParts); 
+
+                sentenceParts.forEach(part => {
+                    const pill = createWordPill(part);
+                    wordBank.appendChild(pill);
+                });
+            }
+        }
+        
+        function checkAnswer() {
+            if (currentWordIndex >= VOCABULARY_LIST.length) return; 
+
+            const guessedSentence = getCurrentGuessedSentence();
+            const correctSentence = VOCABULARY_LIST[currentWordIndex].sentence;
+            const data = languageData[currentLanguage];
+            
+            clearFeedback();
+            
+            const dropZoneContainer = $('#drop-zone-container');
+            const requiredLength = cleanSentenceAndSplit(correctSentence).length;
+
+            // 1. Check for missing parts
+            const currentParts = $$('.drop-zone .word-pill').length;
+            if (currentParts !== requiredLength) {
+                const feedbackEl = $('#feedback-message');
+                feedbackEl.textContent = data.feedbackMissing;
+                feedbackEl.classList.add('text-red-600');
+                
+                dropZoneContainer.style.animation = 'shake 0.3s';
+                setTimeout(() => dropZoneContainer.style.animation = 'none', 300);
+                return;
+            }
+
+            // 2. Check for correct sentence (strict check including case and punctuation placement)
+            if (guessedSentence === correctSentence) {
+                const feedbackEl = $('#feedback-message');
+                feedbackEl.textContent = data.feedbackCorrect;
+                feedbackEl.classList.add('text-green-600');
+                
+                // --- Speak the correct sentence ---
+                speakSentence(correctSentence);
+                
+                // Highlight correct slots
+                $$('.drop-zone').forEach(zone => {
+                    zone.style.borderColor = '#4CAF50';
+                    zone.style.backgroundColor = '#E8F5E9';
+                    const pill = zone.querySelector('.word-pill');
+                    if(pill) pill.style.backgroundColor = '#4CAF50';
+                });
+                
+                // Move to next sentence, delay to allow TTS time to finish
+                setTimeout(() => {
+                    currentWordIndex++;
+                    loadCurrentSentence();
+                }, 1500); 
+
+            } else {
+                // INCORRECT
+                const feedbackEl = $('#feedback-message');
+                feedbackEl.textContent = data.feedbackIncorrect;
+                feedbackEl.classList.add('text-red-600');
+                
+                dropZoneContainer.style.animation = 'shake 0.3s';
+                setTimeout(() => dropZoneContainer.style.animation = 'none', 300);
+            }
+        }
+        
+        function tryAgain() {
+            if (currentWordIndex >= VOCABULARY_LIST.length) return; 
+            
+            const dropZones = $$('.drop-zone');
+            const wordBank = $('#word-bank');
+            
+            let partsToReturn = [];
+            
+            // Get all pills from Drop Zones
+            dropZones.forEach(zone => {
+                const pill = zone.querySelector('.word-pill');
+                if (pill) {
+                    partsToReturn.push(pill.textContent);
+                    zone.removeChild(pill);
+                }
+            });
+
+            // Get all pills already in the Word Bank
+            $$('#word-bank .word-pill').forEach(pill => {
+                partsToReturn.push(pill.textContent);
+                pill.remove(); 
+            });
+            
+            // Shuffle and return to Word Bank
+            shuffleArray(partsToReturn).forEach(part => {
+                const newPill = createWordPill(part);
+                wordBank.appendChild(newPill);
+            });
+
+            clearFeedback();
+        }
+
+        function initGame() {
+            loadCurrentSentence();
+            updateUI(currentLanguage);
+            startTimer(); 
+
+            $('#check-button').addEventListener('click', checkAnswer);
+            $('#try-again-button').addEventListener('click', tryAgain);
+            
+            // Add event listener for the speaker button
+            $('#speak-button').addEventListener('click', () => {
+                if (currentCorrectSentence) {
+                    speakSentence(currentCorrectSentence);
+                } else {
+                    const data = languageData[currentLanguage];
+                    $('#feedback-message').textContent = data.feedbackMissing;
+                    $('#feedback-message').classList.add('text-red-600');
+                }
+            });
+            
+            // Assign global event listeners (important for D&D)
+            document.addEventListener('dragstart', handleDragStart);
+            document.addEventListener('dragend', handleDragEnd);
+        }
+
+        window.onload = initGame;
+    </script>
+</body>
+</html>
